@@ -261,7 +261,7 @@ const battle=(()=>{
         issue(a,lan.kit(i),false);
       }
       if(!a.hp)continue;
-      a.hp=Math.min(a.human||a===player?100:115,a.hp+15);
+      a.hp=Math.max(a.hp,Math.min(a.human||a===player?100:115,a.hp+15));
       a.med=Math.min(2,a.med+1);
     }
     replenish(player);

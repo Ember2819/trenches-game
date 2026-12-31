@@ -210,12 +210,12 @@ const keyBinding = event => {
 };
 const controlKeys=new Set(Object.values(ACTIONS).flat());
 const _held = new Map(), _pressed = new Set(), _stepPressed = new Set();
-let _inStep = false;
+let _inStep = false, _typed = '';
 function isHeld(action){for(const key of _held.values())if(ACTIONS[action].includes(key))return true;return false}
 const wasPressed = action => ACTIONS[action].some(key => (_inStep ? _stepPressed : _pressed).has(key));
 function keyInput(code, key, press) {
   if (key === undefined) { _held.delete(code); return; }
-  if (press) _stepPressed.add(key);
+  if (press) { _stepPressed.add(key); typeKey(key); }
   _held.set(code, key);
 }
 addEventListener('keydown', event => {

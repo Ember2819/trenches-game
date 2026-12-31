@@ -31,7 +31,7 @@ function applyInput(stamp,remaining){
 function releaseButtons(){
   inputCount=inputIndex=0;
   pendingX=pendingY=afterX=afterY=0;
-  leftDown=rightDown=false;lookX=lookY=0;
+  leftDown=rightDown=false;lookX=lookY=0;_typed='';
   _held.clear();_stepPressed.clear();_stepClicks.clear();
 }
 function changeScreen(next){

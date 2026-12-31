@@ -10,7 +10,7 @@ function breathe(p,dt){
   const speed=coast.flying()?0:Math.hypot(p.x-p.previousX,p.z-p.previousZ)/dt;
   const climb=hanging(p)||p.stair&&p.y-p.previousY>dt*.55;
   const exert=climb?.89:p.ground?smoothStep(speed,1.22,5.36)*.5+.62*(1-(p.wind??1)):.62*(1-(p.wind??1));
-  const distress=(1-p.hp*.01)*.49+.48*p.shock+.4*p.hit;
+  const distress=Math.max(0,1-p.hp*.01)*.49+.48*p.shock+.4*p.hit;
   const target=clamp(exert+distress,0,1);
   p.effort=damp(p.effort,target,target>p.effort?1.06:.295,dt);
   const before=p.breathPhase;
