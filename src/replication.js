@@ -258,8 +258,7 @@ function receiveInput(from,data){
       shot(a,r);remoteShot(a,r.x,r.y,r.z,r.dx,r.dy,r.dz,r.speed,r.arrow);hearShot(a);
     }else if(c[0]===1&&a.med&&a.hp<100&&a.healing>1.8&&score-a.lastAction>2){
       a.hp=Math.min(a.hp+58,100);a.med--;a.lastAction=score;
-    }else if(c[0]===9)tripleHealth(a);
-    else if(c[0]===2&&(level===3||atSea()&&!coast.flying())){
+    }else if(c[0]===2&&(level===3||atSea()&&!coast.flying())){
       const hostage=civilians[c[1]];
       if(hostage?.bound&&dist(a,hostage)<1.4&&plan.sees(a,hostage,chest(a),.91)){
         hostage.riseTime=.46;freeHostage(hostage);

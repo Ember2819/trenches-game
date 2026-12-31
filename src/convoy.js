@@ -163,7 +163,7 @@ const convoy=(()=>{
       // The case is a single resupply for the surviving squad. Re-entry
       // cannot heal somebody again or refill a spent drone.
       for(const a of squad)if(alive(a)){
-        a.hp=Math.max(a.hp,Math.min(a===player||a.human?100:115,a.hp+15));
+        a.hp=Math.min(a===player||a.human?100:115,a.hp+15);
         a.med=Math.min(2,a.med+1);
       }
       replenish(player);

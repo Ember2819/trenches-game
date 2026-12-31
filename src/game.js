@@ -148,7 +148,7 @@ function reset(stage=-1){
   const crowd=!isAshline()||isVersus(),friends=allies.some(a=>a.human);
   for(const a of allies){
     a.hp=a.human||crowd||mode!==ALONE&&!friends&&!a.i?115:0;a.med=2;a.weapon=0;a.lamp=false;a.peekX=a.peekZ=a.sling=0;
-    a.primary=lan.kit(a.i+1);a.secondary=lan.secondary(a.i+1);a.quiver=BOW.capacity;a.ground=true;a.lifeId=0;a.tripledLife=-1;a.safeUntil=0;
+    a.primary=lan.kit(a.i+1);a.secondary=lan.secondary(a.i+1);a.quiver=BOW.capacity;a.ground=true;a.lifeId=0;a.safeUntil=0;
   }
   for(const a of civilians)a.hp=100;
   if(practice){
@@ -312,19 +312,6 @@ function directSquad(){
 }
 /*@@include(rescue.js)*/
 const lookScale=p=>.00204*prefs.sensitivity*mix(1,activeSpec(p).drag,p.ads);
-// Typing "trenches" during a match triples the usual health, once per life.
-function tripleHealth(a){
-  const life=a.lifeId||0;
-  if(!a.hp||a.tripledLife===life)return;
-  a.tripledLife=life;a.hp=300;
-}
-function typeKey(key){
-  if(state!=='playing')return;
-  _typed=(_typed+key).slice(-8);
-  if(_typed!=='trenches'||!player.hp)return;
-  // The host keeps everybody's health.
-  if(lan.guest)lan.doAction(9);else tripleHealth(player);
-}
 function updatePlayer(dt){
   const p=player,looking=p.inspect>=0;
   p.time=score;
@@ -845,7 +832,7 @@ function draw(dt,alpha=1){
   incident.update(p,dt);
   lens.tick.value=score+evacuation;lens.flash.value=p.kick*p.kick*(isSuppressed(p)?.12:1)+.86*flight.flash;
   lens.night.value=damp(lens.night.value,airborne?p.drone.nv*(fpv.chase?.74:1):+p.nv,17,dt);
-  lens.strain.value=clamp(p.hit+Math.max(0,1-p.hp/100)*.37,0,1);
+  lens.strain.value=clamp(p.hit+(1-p.hp/100)*.37,0,1);
   // Project the angular motion over a short shutter interval. The effect
   // softens the outer field during turns, never the sight or its dot.
   const blur=prefs.motion*(1-.79*p.ads);
