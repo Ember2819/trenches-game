@@ -22,7 +22,13 @@ def check_bows(browser,join,run,expect,errors):
         run(p,f"Object.assign(player,{{x:0,z:{z},y:0,yaw:{yaw},pitch:-.05,vx:0,vz:0,ground:true,safeUntil:0}});rememberPose(player)")
     expect(h,'Math.abs(allies[0].z-18)<.035')
     if not run(g,'locked'):g.mouse.click(200,200)
+    # The lead has to accept the guest's knife, and then the bow again.
     g.keyboard.press('3')
+    expect(g,'player.knife===1&&!player.swap')
+    expect(h,'allies[0].knife===1')
+    g.keyboard.press('1')
+    expect(g,'bearingBow(player)&&!player.swap')
+    expect(h,'!allies[0].knife')
     g.mouse.down()
     expect(g,'player.draw===1&&!player.knife&&!player.weapon')
     # Getting the pointer there turned the head.

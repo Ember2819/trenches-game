@@ -26,9 +26,18 @@ window.checkBow=()=>{
     // Letting go too early only lets the string down.
     check(!shoot(.1)&&!(player.shotAt>0)&&player.draw>0,'a twitch let the arrow go');
     wait(.5);check(player.draw===0,'the string stayed back');
-    // No knife, no reload and no second gun to reach for.
-    for(const key of ['Digit2','Digit3','r','Digit1']){_stepPressed.add(key);tick()}
+    // No reload and no second gun to reach for.
+    for(const key of ['Digit2','r','Digit1']){_stepPressed.add(key);tick()}
     wait(.4);check(!player.knife&&!player.weapon&&!(player.reload>0),'something else came out');
+    // The knife comes out as usual, and either way of putting it away
+    // brings the bow back.
+    for(const key of ['Digit1','Digit3']){
+      _stepPressed.add('Digit3');tick();wait(1.5);
+      check(player.knife&&!player.swap&&!bearingBow(player),'the knife stayed away');
+      check(!shoot(.95)&&!player.draw&&player.cutAt>0,'the knife did not cut');wait(1);
+      _stepPressed.add(key);tick();wait(1.5);
+      check(bearingBow(player)&&!player.swap,'the bow did not come back');
+    }
     // Full draw: on the pin, at full speed, with one arrow a second at most.
     rightDown=true;const first=shoot(.95);
     check(first&&first.speed>.98*BOW.velocity,'full draw is slow');

@@ -214,7 +214,7 @@ function receiveInput(from,data){
   if(!valid||Math.abs(s[3])>1e5||
     Math.abs(s[4])>2||Math.abs(s[6])>1e5||Math.abs(s[12])>.49||Math.abs(s[13])>.49)return;
   for(const j of [5,7,8,11])s[j]=clamp(s[j],0,1);
-  if(archery()&&s[15]||s[14]!==0&&s[14]!==1||issued()&&s[14]!==a.weapon||s[14]&&a.secondary===CASES)return;
+  if(s[14]!==0&&s[14]!==1||issued()&&s[14]!==a.weapon||s[14]&&a.secondary===CASES)return;
   if(coast.secure){
     coast.air.input(a,data[12]);
     const request=commands.find(c=>Array.isArray(c)&&c[0]===8);

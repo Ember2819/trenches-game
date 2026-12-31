@@ -130,7 +130,7 @@ Close shots are deadlier here than in the city, and what they throw reaches the 
 
 ## Bows
 
-Pick **Compound bow** in the primary slot for Rescue, Breakthrough, Holdout, Crossfire, Dead Drop, Alone, Boarding or Convoy Ambush. It comes with 16 arrows. Hold **Tab** to count them. Resupply fills the quiver even if you have your pistol out. Gun Run hands you the bow after the Longbow .308, and 1v1 can issue it to everyone for a round. In Bows everyone has a compound, unlimited arrows and no other weapons.
+Pick **Compound bow** in the primary slot for Rescue, Breakthrough, Holdout, Crossfire, Dead Drop, Alone, Boarding or Convoy Ambush. It comes with 16 arrows. Hold **Tab** to count them. Resupply fills the quiver even if you have your pistol out. Gun Run hands you the bow after the Longbow .308, and 1v1 can issue it to everyone for a round. In Bows everyone has a compound, unlimited arrows and the butterfly knife. Press **3** to draw the knife and **1** to go back to the bow.
 
 Hold the left button to draw, then release to shoot. **R** lets the string down safely. The cams roll over at full draw in 0.78 seconds. You can hold steady for about five seconds before your arms tire. Hold the right button to line the peep up with the fibre pins. From top to bottom, green is for 15 metres, amber for 30 and red for 45. The pins are set for a full draw on level ground.
 

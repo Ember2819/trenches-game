@@ -209,7 +209,7 @@ function sheathe(p,to){
 }
 function changeWeapon(p,dt){
   const free=!p.swap&&!hanging(p)&&!p.heal&&!hold&&p.reload<0;
-  if(free&&!archery()&&wasPressed('knife')){
+  if(free&&wasPressed('knife')){
     if(p.knife)sheathe(p,p.weapon);
     else{
       p.swap={time:-(p.inspect>=0?.12:p.shotAt>=0?Math.max(0,Math.min(.2,p.cooldown-.044)):0),blade:true,
