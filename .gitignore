@@ -1,0 +1,8 @@
+# Built by `node build.mjs`
+/index.html
+.wrangler/
+node_modules/
+__pycache__/
+# Local comparison shots. The README only uses the video.
+/screenshots/*
+!/screenshots/handling.mp4

@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trenches</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,@@icon">
+<meta name="description" content="Lead a rescue, take the subway, or fight through a North Sea storm. Eleven modes across six maps, solo or with friends.">
+@@preload
+<style>@@include(style.css)</style>
+<script src="../three.min.js"></script>
+</head>
+<body>
+@@include(ui.html)
+<template id="assets" @@packed></template>
+<script type="module">
+// The installed game is self-contained. Hosted builds fetch the same bytes
+// in cacheable packs. Do not continue into GL setup on a partial transfer.
+async function loadPacks(){
+  const tag=document.getElementById('assets');
+  tag.remove();
+  if(tag.dataset.packed)return tag.dataset.packed;
+  const button=document.getElementById('deploy'),label=button.firstElementChild;
+  const files=tag.dataset.files.split(' '),packs=[];
+  let loaded=0;
+  async function fetchPack(file,i,retry){
+    const [url,size]=file.split(':');
+    const response=await fetch(url,{cache:retry?'reload':'default'});
+    if(!response.ok)throw Error('Download failed for '+url);
+    const data=new Uint8Array(await response.arrayBuffer());
+    if(data.length!==Number(size))throw Error('Incomplete download for '+url);
+    packs[i]=data;
+    button.dataset.phase='ASSETS  '+(++loaded)+'/'+files.length;
+    button.style.setProperty('--loaded',loaded/files.length/6);
+  }
+  // Retain successful downloads. A truncated response may be cached, so
+  // reload only the failed packs when the player reconnects.
+  for(let retry=false;loaded<files.length;retry=true){
+    button.disabled=true;
+    label.textContent='LOADING';
+    button.dataset.phase='ASSETS  '+loaded+'/'+files.length;
+    const results=await Promise.allSettled(files.map((file,i)=>packs[i]||fetchPack(file,i,retry)));
+    const failed=results.find(r=>r.status==='rejected');
+    if(!failed)break;
+    console.warn(failed.reason);
+    delete button.dataset.phase;
+    label.textContent='RETRY DOWNLOAD';
+    button.disabled=false;
+    await new Promise(resolve=>button.addEventListener('click',resolve,{once:true}));
+  }
+  return packs;
+}
+let packedAssets=await loadPacks();
+// Restore the original typed data in parallel with the image decoders.
+let modelPacks=[@@streams].map(async encoded=>{
+  const compressed=new Blob([unpackCharacterBytes(encoded)]);
+  const stream=compressed.stream().pipeThrough(new DecompressionStream('deflate'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+});
+
+// =============================================================================
+// SETTINGS — change these.
+// NAME namespaces saved data. PALETTE is the desktop's theme, which Game Vibes hands the game
+// as it opens; the colours written here only stand in without one, so leave them and take
+// every colour in the game from PALETTE.
+// =============================================================================
+const NAME = 'trenches';
+const PALETTE = themed({
+  mode: 'dark',
+  background: '#1a1b26', foreground: '#a9b1d6', accent: '#7aa2f7', muted: '#414868',
+  red: '#f7768e', green: '#9ece6a', yellow: '#e0af68', blue: '#7aa2f7', magenta: '#ad8ee6', cyan: '#449dab', orange: '#eb927b',
+});
+const BEST_IS = 'lower';                 // 'lower' for times and move counts: then only a won round can set it
+const formatScore = value => String(Math.floor(value/60)).padStart(2,'0')+':'+String(Math.floor(value)%60).padStart(2,'0');
+const KEY_REPEAT = false;                 // true: a held move key repeats, for cursors on boards and cards
+
+// =============================================================================
+// THE FRAME, PART ONE: what the game builds on. Keep it; change only ACTIONS, the camera,
+// the lights and the fog. The game may use: renderer, scene, camera, sun, fitCamera, saved,
+// FIXED_SEED, random, isHeld, wasPressed, pointer, wasClicked, pick, pickPlane, sound, noise,
+// score, best, state, shake, $. Names starting with _ are the frame's alone.
+// =============================================================================
+
+// omarchy-games-vibes-launch opens the game as index.html#palette=<the current theme as JSON>, and
+// `omarchy agent look page --theme` does the same for another theme. #seed=1 replays the same round.
+function launchParam(name) {
+  return new URLSearchParams(location.hash.slice(1)).get(name);
+}
+
+function themed(fallback) {
+  let current = {};
+  try { current = JSON.parse(launchParam('palette') ?? '{}'); } catch {}
+  const palette = { ...fallback };
+  for (const key of Object.keys(fallback)) {
+    const value = current[key];
+    if (key === 'mode' ? value === 'light' || value === 'dark' : /^#[0-9a-f]{6}$/i.test(value ?? '')) palette[key] = value;
+  }
+  return palette;
+}
+
+for (const [key, value] of Object.entries(PALETTE)) document.documentElement.style.setProperty(`--${key}`, value);
+
+// Saved data. Storage can fail or hold junk; the game must still run.
+const saved = {
+  get(key, fallback) { try { const v = JSON.parse(localStorage.getItem(`omarchy-game:${NAME}:${key}`)); return v ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(`omarchy-game:${NAME}:${key}`, JSON.stringify(value)); } catch {} },
+  remove(key) { try { localStorage.removeItem(`omarchy-game:${NAME}:${key}`); } catch {} },
+};
+
+// Seeded randomness, so #seed=1 plays the same round on every run.
+const FIXED_SEED = launchParam('seed') !== null;
+let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
+function random() {
+  _seed = (_seed + 0x6d2b79f5) >>> 0;
+  return sampleSeed(_seed);
+}
+function sampleSeed(seed) {
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// Without WebGL nothing can draw, so say so in the window rather than show a title screen that never starts.
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference:'high-performance', alpha:false });
+} catch (error) {
+  for (const screen of document.querySelectorAll('.screen, #hud')) screen.remove();
+  document.body.insertAdjacentHTML('beforeend', '<div class="screen show"><div><h1>NO 3D</h1><p>This game needs WebGL, and the browser could not start it on this computer.</p><p class="dim"></p></div></div>');
+  document.querySelector('.screen .dim').textContent = error.message;
+  addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.code === 'Escape' || event.key.toLowerCase() === 'q') history.back();
+  });
+  throw error;
+}
+// The final lens pass and browser compositor cover the full output even
+// when the world viewport has scaled down. Keep some bandwidth available
+// on older shared-memory graphics. A manual resolution always takes priority.
+const {softwareRenderer,sharedGraphics}=(()=>{
+  const gl=renderer.getContext(),info=gl.getExtension('WEBGL_debug_renderer_info');
+  const driver=info?gl.getParameter(info.UNMASKED_RENDERER_WEBGL):'';
+  return {softwareRenderer:/SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(driver),
+    sharedGraphics:/Intel.*\bU?HD(?:\s+Graphics)?\s+(?:[456]\d{2}|[23456]\d{3})\b/i.test(driver)};
+})();
+renderer.setPixelRatio(1);
+renderer.setSize(2,2,false);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.BasicShadowMap;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdac9ac);
+scene.fog = new THREE.Fog(0xe7d4b9,23,105);
+const camera = new THREE.PerspectiveCamera(74,innerWidth/innerHeight,.045,160);
+const hemi = new THREE.HemisphereLight(0xd3e5ff,0xefd2b6,1.33);
+const sun = new THREE.DirectionalLight(0xffeed2,6.7);
+sun.position.set(35,42,29);
+sun.castShadow = true;
+sun.shadow.mapSize.setScalar(softwareRenderer?1024:2048);
+Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:105});
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias=-.00025;
+sun.shadow.normalBias=.035;
+renderer.shadowMap.autoUpdate=false;
+scene.add(hemi,sun);
+
+// Aim the camera down at a width × depth area around target, tilted from the horizontal, and back it
+// off until all four corners of the area are inside the window with a margin. Call it from resized().
+function fitCamera(width, depth, { tilt = 0.9, target = [0, 0, 0], margin = 0.9 } = {}) {
+  const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, z]) => new THREE.Vector3(target[0] + x * width / 2, target[1], target[2] + z * depth / 2));
+  const place = distance => {
+    camera.position.set(target[0], target[1] + distance * Math.sin(tilt), target[2] + distance * Math.cos(tilt));
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+  };
+  const fits = () => corners.every(corner => {
+    if (corner.clone().applyMatrix4(camera.matrixWorldInverse).z >= 0) return false;   // behind the camera
+    const p = corner.clone().project(camera);
+    return Math.abs(p.x) <= margin && Math.abs(p.y) <= margin;
+  });
+  let near = 0.5, far = 1000;
+  for (let i = 0; i < 40; i++) {
+    const distance = (near + far) / 2;
+    place(distance);
+    if (fits()) far = distance; else near = distance;
+  }
+  place(far);
+}
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  if (typeof resized === 'function') resized();
+});
+
+// Keys. isHeld() is what is down now. wasPressed() is what went down since it was last asked: once per
+// frame for the screens, and once per simulation step inside update(), so a press is never lost or doubled.
+const ACTIONS = {
+  left: ['ArrowLeft', 'a'], right: ['ArrowRight', 'd'], up: ['ArrowUp', 'w'], down: ['ArrowDown', 's'],
+  sprint:['ShiftLeft','ShiftRight'], interact:['e'],reload:['r'], inspect:['f'], night:['n'], stance:['c','ControlLeft'],
+  rifle:['Digit1','Numpad1'], sidearm:['Digit2','Numpad2'], knife:['Digit3','Numpad3'], camera:['x'], drone:['Digit4','Numpad4'],
+  bandage:['h'], selector:['b'], order:['v'], status:['Tab'], lamp:['l'], strike:['g'],
+  loadout:['k'],pilot:['x'],endMission:['j'],leanLeft:['q'], leanRight:['e'], jump:['Space'], action: ['Space', 'Enter'], pause: ['Escape', 'p'], leave: ['q'], mute: ['m'], help: ['/', '?'],
+};
+const keyBinding = event => {
+  const key = event.key.toLowerCase();
+  return /^[a-z/?]$/.test(key) ? key : event.code;
+};
+const controlKeys=new Set(Object.values(ACTIONS).flat());
+const _held = new Map(), _pressed = new Set(), _stepPressed = new Set();
+let _inStep = false;
+function isHeld(action){for(const key of _held.values())if(ACTIONS[action].includes(key))return true;return false}
+const wasPressed = action => ACTIONS[action].some(key => (_inStep ? _stepPressed : _pressed).has(key));
+function keyInput(code, key, press) {
+  if (key === undefined) { _held.delete(code); return; }
+  if (press) _stepPressed.add(key);
+  _held.set(code, key);
+}
+addEventListener('keydown', event => {
+  if(event.target.matches?.('#callsign,#lan-url,#code')&&event.code!=='Escape')return;
+  if (state !== 'playing' && (event.code === 'Tab' ||
+      event.target.closest?.('button,input,select,a') && (ACTIONS.action.includes(event.code) || event.code.startsWith('Arrow')))) return;
+  const key = (event.repeat && _held.get(event.code)) || keyBinding(event);
+  if (controlKeys.has(key)) event.preventDefault();
+  const moving = ['left', 'right', 'up', 'down'].some(action => ACTIONS[action].includes(key));
+  const press = !event.repeat || (KEY_REPEAT && moving);
+  if (press) _pressed.add(key);
+  queueInput(event, keyInput, event.code, key, press);
+  _unlockSound();
+});
+addEventListener('keyup', event => queueInput(event, keyInput, event.code));
+addEventListener('blur', () => _held.clear());
+
+// The mouse, for games that want it. pointer.x/y run -1..1 across the window; wasClicked(button) works
+// like wasPressed (0 left, 1 middle, 2 right); pick(objects) is the nearest hit under the pointer, or null.
+const pointer = new THREE.Vector2(), _clicks = new Set(), _stepClicks = new Set(), _raycaster = new THREE.Raycaster();
+const wasClicked = (button = 0) => (_inStep ? _stepClicks : _clicks).has(button);
+renderer.domElement.addEventListener('pointermove', event => pointer.set(event.clientX / innerWidth * 2 - 1, -(event.clientY / innerHeight) * 2 + 1));
+renderer.domElement.addEventListener('mousedown', event => { _clicks.add(event.button); _unlockSound(); });
+renderer.domElement.addEventListener('contextmenu', event => event.preventDefault());
+document.addEventListener('mousedown', event => { if (event.target.closest('button')) event.preventDefault(); });  // a clicked button must not keep focus for Space
+function pick(objects) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.intersectObjects(objects, true)[0] ?? null;
+}
+function pickPlane(y = 0) {
+  _raycaster.setFromCamera(pointer, camera);
+  return _raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -y), new THREE.Vector3());
+}
+
+// Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
+let _audio = null, _muted = saved.get('muted', false);
+function _unlockSound() {
+  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+}
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(gain).connect(_audio.destination);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+// Noise for knocks, thuds, explosions and mechanical clicks: lower `tone` sounds duller.
+function noise(seconds = 0.15, volume = 0.2, tone = 2000) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, buffer = _audio.createBuffer(1, Math.ceil(_audio.sampleRate * seconds), _audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = _audio.createBufferSource(), filter = _audio.createBiquadFilter(), gain = _audio.createGain();
+  source.buffer = buffer;
+  filter.type = 'lowpass';
+  filter.frequency.value = tone;
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  source.connect(filter).connect(gain).connect(_audio.destination);
+  source.start(t);
+}
+
+const $ = id => document.getElementById(id);
+let state = 'title', score = 0, best = saved.get('best', null), shake = 0;
+let _helpFrom = 'title';
+
+// =============================================================================
+// THE GAME — replace this whole section with your game, keeping its shape:
+//   build()            once, at load: meshes, materials, lights, anything reused
+//   reset()            before every round: put everything back to the start
+//   update(dt)         every fixed step while playing: input, movement, rules
+//   draw(dt, alpha)    optional, every frame in every state: animation and effects that change no rules
+//   resized()          optional, at load and when the window changes: fit the camera
+//   screenInput(key)  optional, keys on the title and end screens; return true to keep a key from starting
+//   score              what the HUD shows; set it as the game goes
+//   random()           use instead of Math.random(), so #seed=1 plays the same round every time
+//   endRound(won, { title, detail })   call when the round is lost (false) or won (true)
+// =============================================================================
+// Upload exactly the pixels we decode, even if shader compilation takes a few
+// frames. WebGL ignores UNPACK_FLIP_Y_WEBGL for bitmaps, so orient them here.
+const textureBackups=[];
+function decodeWebp(encoded,flip=false,texture=null){
+  const bytes=unpackCharacterBytes(encoded);
+  // Only opt in immutable textures with one owner. WebGL can drop the
+  // decoded copy after upload, while compressed art survives a reset.
+  if(texture){
+    textureBackups.push({texture,bytes,flip});
+    texture.onUpdate=t=>t.image.close();
+  }
+  return createImageBitmap(new Blob([bytes],{type:'image/webp'}),{
+    imageOrientation:flip?'flipY':'from-image',premultiplyAlpha:'none',colorSpaceConversion:'none'
+  });
+}
+async function restoreTextures(){
+  // Recover a pair at a time so an interruption doesn't create a full
+  // second set of in-flight decoders for the maps visited so far.
+  async function restore({texture,bytes,flip}){
+    if(texture.image.width)return;
+    texture.image=await decodeWebp(bytes,flip);
+    texture.needsUpdate=true;
+  }
+  for(let i=0;i<textureBackups.length;i+=2)
+    await Promise.all(textureBackups.slice(i,i+2).map(restore));
+}
+let mapAtlas,gearAtlas,roomArt,streetPlate;
+const atlasReady=Promise.all([
+  decodeWebp('@@asset(atlas.webp)'),decodeWebp('@@asset(gear.webp)'),
+  decodeWebp('@@asset(rooms.webp)',true),decodeWebp('@@asset(street.webp)',true)
+]).then(images=>{[mapAtlas,gearAtlas,roomArt,streetPlate]=images});
+@@include(loadout.js)
+@@include(operations.js)
+@@include(bowForm.js)
+@@include(map.js)
+@@include(ashline.js)
+@@include(burnForest.js)
+modelPacks=await Promise.all(modelPacks);
+@@include(outdoors.js)
+@@include(modelData.js)
+@@include(scenery.js)
+@@include(siteShade.js)
+const bindSiteShade=siteShading(unpackCharacterBytes('@@asset(scenery/site-uv.bin)'));
+@@include(shadowShapes.js)
+@@include(armory.js)
+@@include(reactions.js)
+@@include(actors.js)
+@@include(reflections.js)
+@@include(carbine.js)
+@@include(kit.js)
+@@include(relief.js)
+@@include(occlusion.js)
+@@include(pistolAssets.js)
+@@include(rifle.js)
+@@include(radio.js)
+@@include(path.js)
+@@include(sections.js)
+@@include(cover.js)
+@@include(conditions.js)
+@@include(ambient.js)
+@@include(incident.js)
+@@include(sun.js)
+@@include(render.js)
+@@include(impacts.js)
+@@include(ejected.js)
+@@include(weather.js)
+@@include(fieldEffects.js)
+@@include(squad.js)
+@@include(defenders.js)
+@@include(sprint.js)
+@@include(movement.js)
+@@include(bodycam.js)
+@@include(feedback.js)
+@@include(combat.js)
+@@include(breakables.js)
+@@include(flight.js)
+@@include(game.js)
+@@include(deploy.js)
+@@include(input.js)
+@@include(lan.js)
+
+// =============================================================================
+// THE FRAME, PART TWO: screens, rounds and the loop. Keep it.
+// =============================================================================
+
+
+function show(next) {
+  state = next;
+  changeScreen(next);
+  for (const id of ['title','meet','lobby','locker','paused','over','help','settings','attribution']) $(id).classList.toggle('show', id === next || (id === 'over' && next === 'won'));
+  lan.screen(next);
+}
+
+function startRound(stage = -1) {
+  reset(stage);
+  _stepPressed.clear();               // the key that started the round is not its first move
+  _stepClicks.clear();
+  show('playing');
+  // Resuming the preloaded device can finish after the click handler.
+  // Play the radio click once, before the first spoken call.
+  if(_audio?.state==='suspended'){
+    const operator=player;
+    _audio.addEventListener('statechange',()=>{
+      if(state==='playing'&&player===operator&&score<.4)radio();
+    },{once:true});
+  }else radio();
+}
+
+// The current screen belongs to one player. A connected match keeps its
+// simulation, inputs from other seats and mission outcomes running in menus.
+function matchRunning() { return state === 'playing' || lan.live; }
+
+function endRound(won, { title, detail } = {}) {
+  if (!matchRunning()) return;
+  // A first round that scored nothing sets no best worth cheering.
+  const isBest = !lan.live && !practice && !isVersus() && (BEST_IS === 'lower' ? won && (best === null || score < best) : score > (best ?? 0));
+  if (isBest) { best = score; if(!FIXED_SEED)saved.set(bestKey(), best); }
+  $('over-title').textContent = title ?? (won ? 'YOU WIN' : 'GAME OVER');
+  $('over-detail').textContent = detail ?? `Score ${formatScore(score)}`;
+  $('over-best').textContent = isBest ? 'New best!' : '';
+  show(won ? 'won' : 'over');
+}
+
+for (const line of document.querySelectorAll('.leave')) line.hidden = history.length <= 1;
+
+// The loop: keys → fixed-step simulation → draw → render. Game rules never run in draw.
+const STEP = 1 / 120;
+let _accumulator = STEP/2, _frameStamp;
+
+function advanceMatch(stamp, dt) {
+  // A menu shortcut must never move, fire or spend a bot in the background.
+  const local = state === 'playing';
+  if (!local) releaseButtons();
+  _accumulator += dt;
+  while (_accumulator >= STEP && matchRunning()) {
+    if (local) applyInput(stamp, _accumulator);
+    _inStep = true;
+    update(STEP);
+    _inStep = false;
+    _stepPressed.clear();
+    _stepClicks.clear();
+    _accumulator -= STEP;
+  }
+}
+
+// A hidden tab can lose animation frames altogether. Keep the same physics
+// clock on network traffic, with a timer for stretches without any input.
+function tickHiddenMatch() {
+  if (!document.hidden || !lan.live || state === 'playing') return;
+  const stamp = performance.now();
+  const dt = Math.min(1, (stamp - (_frameStamp ?? stamp)) * .001);
+  if (dt < STEP && _frameStamp !== undefined) return;
+  _frameStamp = stamp;
+  advanceMatch(stamp, dt);
+  if (lan.live) lan.publish();
+}
+
+function frame(stamp = performance.now()) {
+  // Frame timestamps stay on the refresh cadence even when the browser
+  // delivers one callback late and the next one early. Keep a long tab
+  // suspension from advancing the simulation more than twelve steps.
+  const dt = Math.min(.1,Math.max(0,(stamp-(_frameStamp??stamp))*.001));
+  _frameStamp=stamp;
+
+  const hadControl = state === 'playing';
+  if (wasPressed('mute')) { _muted = !_muted; saved.set('muted', _muted); }
+  if (state === 'locker') {
+    if(wasPressed('pause'))deploymentPanel.close();
+    else if(wasPressed('action'))deploymentPanel.equip();
+    else if(wasPressed('rifle')||wasPressed('sidearm')||wasPressed('knife'))deploymentPanel.slot(wasPressed('knife')?2:+wasPressed('sidearm'));
+    else if(wasPressed('left')||wasPressed('right'))deploymentPanel.cycle(wasPressed('right')?1:-1);
+  } else if (state === 'lobby' || state === 'meet') {
+    if(wasPressed('pause'))lan.disconnect();
+  } else if (state === 'attribution') {
+    if (wasPressed('pause')||wasPressed('action')) show('settings');
+  } else if (state === 'settings') {
+    if (wasPressed('pause')||wasPressed('action')) show(_helpFrom);
+  } else if (state === 'help') {
+    if (_pressed.size) show(_helpFrom);
+  } else if ((state==='over'||state==='won')&&lan.connected()){
+    if(wasPressed('pause'))lan.disconnect();
+    else if(wasPressed('action'))show('lobby');
+  } else if (wasPressed('help') && state !== 'playing') {
+    _helpFrom = state;
+    show('help');
+  } else if ((state === 'title' || state === 'over' || state === 'won') && wasPressed('pause') && history.length > 1) {
+    history.back();                                      // back to Game Vibes, which opened the game
+  } else if (state === 'title' || state === 'over' || state === 'won') {
+    const kept = typeof screenInput === 'function' && [..._pressed].some(key => screenInput(key));
+    if (!kept && !$('deploy').disabled && (wasPressed('action') || wasClicked(0))) startRound();
+  } else if ((state==='playing'||state==='paused')&&personalKit(mode)&&wasPressed('loadout')) {
+    deploymentPanel.matchKit();
+  } else if (state === 'paused') {
+    if (wasPressed('pause') && !$('resume').disabled) show('playing');
+    else if (!lan.live&&wasPressed('leave') && history.length > 1) history.back();
+  } else if (wasPressed('pause')) {
+    show('paused');
+  }
+  if (lan.live || hadControl && state === 'playing') advanceMatch(stamp, dt);
+  // Leave half a step of phase so timestamp rounding near 60 Hz doesn't
+  // alternate between a single step and three steps on adjacent frames.
+  if (!matchRunning()) { _accumulator = STEP/2; _stepPressed.clear(); _stepClicks.clear(); }
+  _pressed.clear();
+  _clicks.clear();
+  if(lan.live)lan.publish();
+
+  if (typeof draw === 'function') draw(dt, _accumulator / STEP);
+  if(state==='playing'&&$('score').textContent!==formatScore(score)) $('score').textContent=formatScore(score);
+  shake = Math.max(0, shake - dt);
+  const shakeX = (Math.random() - 0.5) * shake, shakeY = (Math.random() - 0.5) * shake;
+  camera.position.x += shakeX;
+  camera.position.y += shakeY;
+  renderView(dt);
+  if(state==='locker')deploymentPanel.draw(dt);
+  camera.position.x -= shakeX;
+  camera.position.y -= shakeY;
+}
+
+// A restored context has none of the previous context's programs or uploads.
+let contextVersion=0;
+canvas.addEventListener('webglcontextlost',()=>contextVersion++);
+function waitForRestore(){
+  return new Promise(resolve=>canvas.addEventListener('webglcontextrestored',resolve,{once:true}));
+}
+const lensShaders=renderer.compileAsync(display,screenCam);
+await Promise.all([atlasReady,scenery.ready,operatorReady,lightingReady,pistolReady,kitReady,mirrorReady,armoryReady,characterReady,clothReady,casterReady,ashlineReady,burnForestReady]);
+if(contextVersion&&renderer.getContext().isContextLost())await waitForRestore();
+// Start decoding just before the synchronous build. The clip callbacks
+// can then prepare the sound effects while the GPU links the shaders.
+@@include(audio.js)
+// Resizing the drawing buffer later can block on pending shader work.
+if (typeof resized === 'function') resized();
+await build();
+// The decoded resources now own everything needed on a GL restore.
+packedAssets='';
+modelPacks.length=0;
+// Only the canvas copies go to WebGL. Leave roomArt and streetPlate live.
+mapAtlas.close?.();
+gearAtlas.close?.();
+// tailorBody used the enemy scan once. Each outfit supplies its own map.
+characterModels[1].material.map.image.close();
+reset();
+await ready();
+renderer.setAnimationLoop(frame);
+</script>
+<script type="text/plain" id="credits">@@credits</script>
+</body>
+</html>

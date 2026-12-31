@@ -1,0 +1,264 @@
+<div id="friend-tags" aria-hidden="true"></div>
+<div id="combat-feed" hidden></div><div id="respawn" hidden></div>
+<div id="bout" hidden aria-live="polite"><small id="bout-top"></small><strong id="bout-main"></strong><span id="bout-end"></span></div>
+<div id="fpv" hidden>
+  <div><span id="fpv-power"></span> &nbsp; <span id="fpv-mode">KITE / 04</span> &nbsp; <span id="fpv-signal"></span></div>
+  <b id="fpv-roll">─ ┘ · └ ─</b>
+  <div><span id="fpv-range"></span><br>WASD FLY &nbsp; SPACE ↑ &nbsp; C ↓ &nbsp; X VIEW &nbsp; N NV &nbsp; 4 RECOVER<br>DETONATE &nbsp; LMB · HIT A PERSON · LAND AT ENEMY FEET · FAST DIVE</div>
+</div>
+<div id="hud">
+  <div id="stamp">
+    <span id="stamp-clock"></span>
+    <span>TRENCHES BODY 3 &nbsp;<b>CAM 01</b><svg viewBox="0 0 32 30" fill="currentColor" aria-hidden="true"><path d="M1 2H31V8H19V23L16 26L13 23V8H1ZM1 12L10 19V24L1 17ZM31 12L22 19V24L31 17Z"/></svg></span>
+    <span><i class="dot"></i>REC &nbsp;<span id="score"></span></span>
+  </div>
+  <div id="timer"><small>REINFORCEMENTS</small><strong id="clock"></strong></div>
+  <div id="brief"><small id="location"></small><div id="objective"></div></div>
+  <div id="ammo"></div><div id="hint"></div><i id="wind"></i>
+  <div id="zone" hidden><span id="zone-text"></span><strong id="zone-state"></strong><i id="zone-line"></i>
+    <span id="bearing" hidden><svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 1L20 20L11 15L2 20Z" fill="currentColor"/></svg></span>
+  </div>
+  <div id="action"><span id="prompt"></span><i id="hold"></i></div>
+  <div id="status"><div id="stats"></div><div id="route"></div><div id="team-health"></div></div>
+  <svg id="strike-mark" viewBox="-22 -22 44 44" hidden aria-hidden="true">
+    <path d="M-16-16l7 7m18 0 7-7M-16 16l7-7m18 0 7 7"/>
+  </svg>
+  <div id="strike-result" hidden aria-live="polite">
+    <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M2 6l10 9L22 6M6 2l6 5 6-5"/></svg>
+    <span></span><b></b>
+  </div>
+</div>
+<div id="title" class="screen show">
+  <div class="device" aria-hidden="true">
+    <span id="local"></span><span id="coordinates"></span>
+    <span>TRENCHES BODY 3 &nbsp;CAM 01<svg viewBox="0 0 32 30" fill="currentColor"><path d="M1 2H31V8H19V23L16 26L13 23V8H1ZM1 12L10 19V24L1 17ZM31 12L22 19V24L31 17Z"/></svg></span>
+  </div>
+  <main>
+    <h1>TRENCHES</h1>
+    <div class="mode-switch" role="group" aria-label="Game mode" id="mode-list">
+      <button data-mode="0" aria-pressed="true">Rescue</button>
+      <button data-mode="8">Boarding</button>
+      <button data-mode="9">Convoy Ambush</button>
+      <button data-mode="5">Alone</button>
+      <button data-mode="1">Breakthrough</button>
+      <button data-mode="2">Holdout</button>
+      <button data-mode="3">Crossfire</button>
+      <button data-mode="4">Gun Run</button>
+      <button data-mode="6">1v1</button>
+      <button data-mode="7">Bows</button>
+      <button data-mode="10" aria-label="Dead Drop">Dead Drop <small>NEW</small></button>
+    </div>
+    <p id="mission-brief">Clear four floors and free two hostages. Escort them to the helicopter on the roof.</p>
+    <div id="theatre" role="group" aria-label="Map">
+      <button data-site="0" aria-pressed="true"><span>Dust Veil</span></button>
+      <button data-site="1"><span>Ashline</span></button>
+      <button data-site="2"><span>Cape Sira</span></button>
+      <button data-site="3" aria-label="Vesper Metro"><span><small>Vesper </small>Metro</span></button>
+      <button data-site="4"><span>Oil Rig 07</span></button>
+      <button data-site="5" aria-label="Blackpine Pass"><span>Blackpine<small> Pass</small></span></button>
+    </div>
+    <div id="load">
+      <div class="shift" role="group" aria-label="Deployment time">
+        <button id="day" aria-pressed="true">Day <time>17:42</time></button>
+        <button id="night" aria-pressed="false">Night <time>23:07</time></button>
+      </div>
+      <button id="kit-open" disabled><span>Loadout</span><b id="primary-name">M4</b></button>
+      <label class="duel-level" id="duel-control" hidden>
+        <span>Bot difficulty</span>
+        <select id="duel-difficulty"></select>
+      </label>
+    </div>
+    <div id="start-row">
+      <button class="primary" id="deploy" disabled data-phase="GEAR  01/06"><span>LOADING</span></button>
+      <button id="join-lan" hidden disabled>LAN CO-OP</button>
+    </div>
+    <nav>
+      <button class="minor" data-help>CONTROLS</button>
+      <button class="minor" id="options">SETTINGS</button>
+    </nav>
+  </main>
+</div>
+<div class="screen" id="locker">
+  <section>
+    <div id="kit-slots" role="group" aria-label="Weapon slot">
+      <button data-slot="0"><kbd>1</kbd><span>Primary</span><b></b></button>
+      <button data-slot="1"><kbd>2</kbd><span>Sidearm</span><b></b></button>
+      <button data-slot="2"><kbd>3</kbd><span>Knife</span><b></b></button>
+    </div>
+    <div id="kit-cards" role="group" aria-label="Available weapons"></div>
+    <div class="kit-sheet">
+      <h1 id="kit-title"></h1>
+      <div id="kit-type"></div>
+      <p id="kit-summary"></p>
+      <dl id="kit-stats"></dl>
+    </div>
+    <nav>
+      <button id="kit-use" class="primary">EQUIP</button>
+      <button class="minor" id="kit-back">BACK</button>
+    </nav>
+  </section>
+  <div id="spin-pad" aria-label="Drag to rotate weapon"></div>
+  <div id="kit-hint">Drag to rotate, scroll to zoom</div>
+</div>
+<div class="screen" id="meet"><section>
+  <h1>MULTIPLAYER</h1>
+  <form id="code-form">
+    <label for="code">Got a code from a friend? Type it here.</label>
+    <div><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="meet-news">
+    <button class="primary" id="code-go">JOIN</button></div>
+    <p id="meet-news" role="status"></p>
+  </form>
+  <div id="host-row">
+    <p>Or start your own. Only people with the code can join a private game. A public one goes on the list.</p>
+    <button id="host">PRIVATE GAME</button>
+    <button id="host-public">PUBLIC GAME</button>
+  </div>
+  <nav><button class="minor" id="meet-back">BACK</button></nav>
+</section>
+<aside id="public-list" aria-labelledby="public-title">
+  <h2 id="public-title">PUBLIC GAMES</h2>
+  <ul id="public-games"></ul>
+  <p id="public-news" role="status">Looking for games…</p>
+</aside></div>
+<div class="screen" id="lobby"><section>
+  <h1>SQUAD</h1>
+  <div id="invite-line">
+    <input id="lan-url" aria-label="Invite link" readonly hidden>
+    <span id="code-line" hidden>CODE <b id="room-code"></b></span>
+    <button id="copy-code" hidden>COPY CODE</button>
+    <button id="copy-invite" hidden>COPY LINK</button>
+  </div>
+  <label id="callsign-label">CALLSIGN <input id="callsign" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name"></label>
+  <ol id="roster"></ol>
+  <div id="lan-rules"><span id="lan-rule-line">FRIENDLY FIRE ON</span><button id="lan-time">DAY</button></div>
+  <p id="lan-news" role="status"></p>
+  <nav>
+    <button class="primary" id="lan-go" disabled>DEPLOY</button>
+    <button class="minor" id="lan-leave">LEAVE</button>
+  </nav>
+</section>
+<aside id="room-config">
+  <label>MODE <select id="lan-mode"></select></label>
+  <label>MAP <select id="lan-site"></select></label>
+  <label id="area-row" hidden>AREA <select id="lan-area"></select></label>
+  <label id="fill-row" hidden>RIVAL BOTS <select id="lan-bots"><option value="1">Fill open seats</option><option value="0">Players only</option></select></label>
+  <label id="open-row" hidden>WHO CAN JOIN <select id="lan-open"><option value="0">Private, by code</option><option value="1">Public, on the list</option></select></label>
+  <p id="lan-brief"></p>
+  <button id="room-kit"><span>YOUR LOADOUT</span><b id="room-primary"></b></button>
+</aside></div>
+<div id="net-message" aria-live="polite"></div>
+<div id="takeover" hidden>
+  <span id="take-action"><kbd>SPACE</kbd> TAKE OVER <b id="take-name"></b></span>
+  <span id="take-stats"></span>
+  <span id="take-cycle"><kbd>A</kbd> <kbd>D</kbd> SWITCH VIEW</span>
+  <strong id="take-clock" hidden></strong>
+</div>
+<div id="paused" class="screen"><section>
+  <h1>PAUSED</h1>
+  <div id="pausebrief"></div>
+  <div id="pause-duel" hidden>
+    <label class="duel-level">
+      <span>Bot difficulty</span>
+      <select id="pause-difficulty" aria-describedby="difficulty-note"></select>
+    </label>
+    <span id="difficulty-note"></span>
+  </div>
+  <button id="match-kit" hidden>
+    <span>LOADOUT <kbd>K</kbd></span>
+    <span>Next spawn <b id="match-primary"></b></span>
+  </button>
+  <nav><button class="primary" id="resume">RESUME</button><button class="minor" data-help>CONTROLS</button><button class="minor" data-settings>SETTINGS</button><button class="minor" id="endmission" hidden>END MISSION</button><button class="minor" id="endrun">ABORT MISSION</button></nav>
+  <p class="leave">Press Q to go back to Game Vibes</p>
+</section></div>
+<div id="over" class="screen"><section>
+  <div class="tag"><span id="after-type">DUST VEIL</span></div>
+  <h1 id="over-title">SIGNAL LOST</h1>
+  <p id="over-detail"></p>
+  <dl id="report">
+    <div><dt>TIME</dt><dd id="end-time"></dd></div>
+    <div><dt>KILLS</dt><dd id="end-kills"></dd></div>
+    <div><dt>ACCURACY</dt><dd id="end-hits"></dd></div>
+    <div><dt>FREED</dt><dd id="end-rescue"></dd></div>
+    <div><dt>SQUAD</dt><dd id="end-team"></dd></div>
+  </dl>
+  <p id="over-best"></p>
+  <nav>
+    <button class="primary" id="again" hidden>PLAY AGAIN</button>
+    <button class="primary" id="restart">REDEPLOY</button>
+    <button class="minor" id="next-map" hidden>NEXT MAP</button>
+    <button class="minor" id="practice">PRACTICE</button>
+    <button class="minor" id="home">MAIN MENU</button>
+  </nav>
+</section>
+<aside id="rank-result" aria-label="Final standings" hidden><p>FINAL STANDINGS</p><div id="rank-head">OPERATOR            K    D</div><pre id="rank-rows"></pre></aside>
+<aside id="route-result" aria-label="Recorded route">
+  <div id="plan-title"><span id="plan-name"></span><time id="plan-time"></time></div>
+  <svg id="plan" viewBox="-16 -15 32 30" fill="none" aria-hidden="true">
+    <defs>
+      <pattern id="survey" width="2" height="2" patternUnits="userSpaceOnUse">
+        <path d="M0 .2V0H.2M1.8 0H2V.2M0 1.8V2H.2M1.8 2H2V1.8" stroke="#eff7ed" stroke-width=".05"/>
+      </pattern>
+      <pattern id="steps" width="1" height=".34" patternUnits="userSpaceOnUse">
+        <path d="M0 0H1" stroke="#dce1dc" stroke-width=".085"/>
+      </pattern>
+    </defs>
+    <rect id="sheet" x="-16" y="-15" width="32" height="30" fill="url(#survey)" opacity=".32"/>
+    <path id="plan-markings" stroke="#ffe5b4" stroke-width=".16" opacity=".57"/>
+    <path id="plan-solid" fill="#ccdbd8" fill-opacity=".69"/>
+    <path id="plan-props" fill="#d8e3e0" fill-opacity=".16" stroke="#cbdcd8" stroke-opacity=".45" stroke-width=".065"/>
+    <path id="plan-stairs" fill="url(#steps)" opacity=".82"/>
+    <g id="plan-posts" font-family="Head,Impact,sans-serif" font-size="1.45" text-anchor="middle"></g>
+    <path id="plan-bearing" d="M0 0L-1.05-5.4H1.05Z" fill="#ff4842" fill-opacity=".4"/>
+    <path id="plan-track" stroke="#ff8653" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="plan-from" stroke="#ffe5b4" stroke-width=".13"/>
+    <circle id="plan-to" r=".49" stroke="#ff9767" stroke-width=".11" fill="#162026"/>
+    <circle id="plan-point" r=".21" fill="#ff9767"/>
+  </svg>
+  <div id="plan-note"><span><i></i>YOUR ROUTE</span><span id="last-hit"><i></i>LAST HIT</span><span id="plan-length"></span></div>
+  <div id="floors" role="group" aria-label="Choose a floor to review and practice">
+    <button>01</button><button>02</button><button>03</button><button>04</button><button>ROOF</button>
+  </div>
+</aside>
+</div>
+<div id="help" class="screen"><section>
+  <h1>CONTROLS</h1>
+  <div class="keys">
+    <span>W A S D</span> Move <span>MOUSE</span> Look
+    <span>Q / E</span> Lean left / right (hold) <span>SPACE</span> Jump
+    <span>SHIFT</span> Sprint (hold) <span>W + SPACE</span> Climb onto cover
+    <span>C</span> Toggle crouch <span>E</span> Rescue / board (hold)
+    <span>LMB</span> Fire <span>RMB</span> Aim (hold)
+    <span>G</span> Strike / stab <span>R</span> Reload
+    <span>1 / 2 / 3</span> Primary / pistol / knife <span>B</span> Select fire
+    <span>F</span> Inspect weapon / flip knife <span>L</span> Weapon light
+    <span>N</span> Night vision <span>H</span> Bandage (hold)
+    <span>V</span> Squad hold / follow <span>MMB</span> Send squad ahead
+    <span>4</span> Drone / recover <span>X</span> Drone camera
+    <span>TAB</span> Status / route (hold) <span>ESC / P</span> Pause / resume
+    <span>M</span> Mute <span>K</span> Change loadout
+  </div>
+  <p id="field-help">Blue armbands and tape mark your squad. Friendly fire is on.<br>
+     Clear each floor, then walk upstairs. E prompts override leaning.<br>
+     After death, use A / D to switch views and Space to take over a bot.</p>
+  <button id="closehelp" class="minor">BACK</button>
+</section></div>
+<div id="settings" class="screen"><section>
+  <h1>SETTINGS</h1>
+  <label>Mouse sensitivity <input id="sensitivity" type="range" min="0.25" max="2.5" step="0.05"></label>
+  <label>Camera movement <input id="motion" type="range" min="0" max="1.5" step="0.05"></label>
+  <label>Lens effects <input id="optics" type="range" min="0" max="1" step="0.05"></label>
+  <label>Audio <input id="volume" type="range" min="0" max="1" step="0.05"></label>
+  <label>Breathing <input id="breathing" type="range" min="0" max="1" step="0.05"></label>
+  <label>Hit feedback <select id="feedback"><option value="2">Hits and kills</option><option value="1">Kills only</option><option value="0">Off</option></select></label>
+  <label>Resolution <select id="quality"><option value="auto">Adaptive</option><option value="540">540p</option><option value="720">720p</option><option value="1080">1080p</option></select></label>
+  <label>Frame counter <input type="checkbox" id="counter"></label>
+  <nav><button class="primary" id="apply">DONE</button><button class="minor" id="notices">CREDITS</button></nav>
+</section></div>
+<div id="attribution" class="screen"><section>
+  <h1>CREDITS</h1>
+  <p>Carbine by Mateusz Woliński. Squad rifle sight by 3DGunsmith.<br>
+     Character models by Grab3D. Licenses and adaptations below.</p>
+  <pre id="licenses" tabindex="0" aria-label="Asset credits and licenses"></pre>
+  <button id="dismiss" class="minor">BACK</button>
+</section></div>
+<div id="fps"></div><div id="fade"></div>

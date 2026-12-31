@@ -1,0 +1,12 @@
+{
+  "masks": ["blue_metal_plate", "green_metal_rust", "rusty_painted_metal", "dirty_concrete", "rusty_metal_04", "cliff_side", "damp_beach_sand_02", "concrete_debris", "rough_wood", "weathered_brown_planks", "worn_asphalt"],
+  "plants": {
+    "fir_tree_01": "twig_alpha",
+    "pine_tree_01": "twig_alpha",
+    "island_tree_03": "leaves_alpha",
+    "wild_rooibos_bush": "Alpha",
+    "grass_medium_02": "Alpha",
+    "weed_plant_02": "Alpha",
+    "dry_branches_medium_01": null
+  }
+}
